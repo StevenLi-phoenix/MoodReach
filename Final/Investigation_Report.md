@@ -1,5 +1,7 @@
 # Final Project Investigation Report
 
+> **Scope change (Dec 1, 2026):** the final is now much simpler. It studies **mood prediction only**: EDA, then one model (TF-IDF + MLP), measured by accuracy. The reach questions, hypothesis tests, regression models, bias–variance study and LLM bonuses below were dropped. Sections 5–6 describe the earlier plan; see `final_analysis.ipynb` and the README for the current analysis.
+
 Prepared Nov 21, 2026 for team MoodReach (Section 2) ahead of the Dec 3 final presentation. Covers what the final must contain, why the dataset should change, which real datasets fit, and how far the methods should go given what the bootcamp taught.
 
 ## 1. What the final requires

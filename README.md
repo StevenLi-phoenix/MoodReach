@@ -1,66 +1,61 @@
 # MoodReach
 
-![MoodReach: tweets flow into a model; author and post format drive reach, mood barely matters](./assets/hero.svg)
-
-**What drives the reach of a social media post: its mood, its timing, its place, or its author?** Team MoodReach, NYU Tandon Career Hub Data Science Bootcamp, Fall 2026, Section 2.
+**Can a model read a tweet's mood from its text?** Team MoodReach, NYU Tandon Career Hub Data Science Bootcamp, Fall 2026, Section 2.
 
 ## Answer
 
-On 99,999 real tweets (Jan–Apr 2016), the strongest signals of reach are **who posts** (follower count, Klout) and **how the post is written** (reply or not, mentions, hashtags, topic words). Mood is statistically detectable but practically negligible, and so is time of posting.
+On 99,999 real tweets (Jan–Apr 2016), **TF-IDF + MLP** predicts whether a tweet is negative, neutral or positive with **88% accuracy** on unseen tweets, against 65% for always guessing "neutral".
 
-| Question | Method | Result |
-|---|---|---|
-| Q1 Can we read mood from text? | CountVectorizer / TF-IDF + MultinomialNB vs LogisticRegression | TF-IDF + LogisticRegression macro-F1 **0.81** (5-fold CV) vs 0.27 baseline; only 0.49 on human-labeled airline tweets, because the labels come from a word lexicon |
-| Q2 Do positive and negative tweets get different retweets? | Welch t-test (+ Mann–Whitney) | p = 2e-11, retweet rate 21% vs 15%, but Cohen's d = **0.12** (negligible) |
-| Q3 Is mood tied to the weekday? | Chi-square | p = 3e-14, Cramér's V = **0.031** (negligible) |
-| Q4 How well can we predict retweets? | LinearRegression on log(1 + retweets) vs mean baseline | test R² **0.088** (5-fold 0.094 ± 0.020); adding words with Ridge gives 0.154 |
-| Q4 Will a tweet be retweeted at all? | LogisticRegression | ROC AUC **0.72** with all features vs 0.52 with mood only |
+| | Accuracy |
+|---|---|
+| Baseline: always "neutral" (test) | 0.654 |
+| TF-IDF + MLP (train) | 0.975 |
+| TF-IDF + MLP (test) | **0.881** |
+
+- Neutral and positive tweets are read well (95% and 81% correct); only half of the negative tweets are caught.
+- Train accuracy is well above test accuracy, so the network partly memorizes its training tweets.
 
 Numbers come from [`Final/results.json`](Final/results.json), written by the notebook.
 
+## EDA highlights
+
+- **Imbalanced labels:** 67% neutral, 27% positive, 6% negative.
+- **Marker words are not only mood words.** Next to "failure", "kudos" and "congratulations", the strongest cues include non-English words ("zoeken", "olacak"), job-board templates ("awsrecruiting", "jobsearch") and brand names. Accounts that repeat one template tie all of its words to one mood.
+- **Mood barely moves with time or place:** 24–30% positive on any weekday, 25–33% in any of the 8 largest countries.
+- **39% of tweets repeat another tweet's text.** We keep one copy of each text so the test set holds only unseen texts.
+
 ## Data
 
-[Tweets and Engagement Metrics](https://huggingface.co/datasets/haoxianc/paakhim10_tweets-and-engagement-metrics) (MIT; Kaggle original by Paakhi Maheshwari): 102,062 tweets with text, lexicon sentiment score, RetweetCount, Reach, Klout, country, language, gender, weekday and hour. The notebook downloads it to `Final/data/`, which git ignores.
+[Tweets and Engagement Metrics](https://huggingface.co/datasets/haoxianc/paakhim10_tweets-and-engagement-metrics) (MIT; Kaggle original by Paakhi Maheshwari): 102,062 tweets with text, a lexicon sentiment score, country, weekday and hour. The notebook downloads it to `Final/data/`, which git ignores.
 
-Cleaning decisions, each verified in the notebook:
+- **Label:** the lexicon score binned into negative (< 0), neutral (= 0) and positive (> 0).
+- **Cleaning:** dropped 2,063 duplicate tweet IDs, then repeated texts (61,497 unique texts remain); links and @mentions are replaced by placeholders.
+- **Split:** 80% train / 20% test, stratified by mood.
 
-- **Duplicates:** dropped 2,063 duplicate TweetIDs.
-- **Clock:** the post time decoded from the Twitter ID shows that `Hour` is US Mountain time for every tweet.
-- **Reshares:** these carry the original tweet's retweet count, so only original tweets are modeled.
-- **Per-user cap:** one account earns 43% of all retweets. Each user is capped at 20 tweets, and train/test is split by user.
+The midterm used a 732-row Kaggle set that looked synthetic; section 2.1 of the final notebook shows why we left it.
 
-The midterm used a 732-row Kaggle set that looked synthetic. Section 1 of the final notebook shows why we left it.
+## Limitations
+
+- The labels come from a word lexicon, not from people, so the model learns the lexicon.
+- Bot templates, brand names and foreign words act as mood cues, so part of the accuracy may come from recognizing accounts and languages.
+- Tech-heavy topics (AWS and cloud), 2016 data, and a bag-of-words model that cannot see sarcasm or longer negations.
 
 ## Contents
 
-- `Final/final_analysis.ipynb`: the main analysis.
-  - Section 0: cleaning.
-  - Sections 1–2: data switch and EDA.
-  - Section 3: sentiment classifier.
-  - Section 4: hypothesis tests.
-  - Section 5: engagement models and drivers.
-  - Sections 6–7: bias–variance and limitations.
-  - Section 8: summary.
-- `Final/bonus_llm_finetune.ipynb`: an easter egg outside the course scope. Fine-tunes DistilBERT to predict "retweeted" from text (test AUC 0.76) and compares it with TF-IDF + LogisticRegression.
-- `Final/bonus_laya_finetune.ipynb` + `Final/laya_gpu_job.py`: a second easter egg with [Laya](https://huggingface.co/convaiinnovations/laya), an open Jev-compatible decision model. Zero-shot it reads human-labeled airline mood at macro-F1 0.69 (our lexicon-trained classifier: 0.49). For reach it starts at a coin flip (AUC 0.50); one epoch of fine-tuning on text lifts it to 0.73. Adding the author card as JSON gave 0.70, below LogisticRegression on the same metadata (0.72).
-- `Final/MoodReach_Final.pptx` (+ `.pdf` with speaker notes): the presented deck, 8 slides + 5 backup, ~3.5 min of talk.
-- `Final/make_slides.py` → `Final/MoodReach_draft.pptx`: the auto-generated draft the final deck was built from; every number comes from `results.json`.
-- `Final/figures/`: slide figures, numbered by notebook section.
-- `Final/Investigation_Report.md`: requirements, dataset decision, plan and task split.
+- `Final/final_analysis.ipynb`: the analysis (load and clean, EDA, TF-IDF + MLP, limitations, summary).
+- `Final/figures/`: figures, numbered by notebook section.
+- `Final/results.json`: every number above.
+- `Final/Investigation_Report.md`: requirements, dataset decision and the original (broader) plan.
+- `Final/MoodReach_Final.pptx` / `.pdf`, `Final/make_slides.py`: the earlier deck on reach, not yet updated to this scope.
 - `Midterm-presentation/`: midterm EDA, figures and slides (Oct 29).
 
 ## Reproduce
 
 ```bash
 uv venv .venv && source .venv/bin/activate
-uv pip install pandas numpy scipy scikit-learn matplotlib seaborn jupyter huggingface_hub python-pptx
+uv pip install pandas numpy scikit-learn matplotlib seaborn jupyter huggingface_hub
 cd Final
-jupyter nbconvert --to notebook --execute --inplace final_analysis.ipynb   # ~3 min on a laptop
-python make_slides.py
-# optional bonus (needs torch + transformers, ~10 min on Apple-silicon GPU)
-uv pip install torch transformers && jupyter nbconvert --to notebook --execute --inplace bonus_llm_finetune.ipynb
-# optional Laya bonus: the notebook writes data/laya_job/, the GPU job (~3.7 h on an RTX 4060 laptop) writes predictions, then re-run the notebook
-uv pip install laya && python laya_gpu_job.py --work data/laya_job --device cuda
+jupyter nbconvert --to notebook --execute --inplace final_analysis.ipynb   # ~12 min on a laptop CPU, mostly the MLP
 ```
 
 ## Team
