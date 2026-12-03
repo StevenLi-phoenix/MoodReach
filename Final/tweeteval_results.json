@@ -197,13 +197,13 @@
       "recall_neutral": 0.677,
       "recall_positive": 0.57
     },
-    "Neural network (16) train": {
+    "Neural network train": {
       "accuracy": 0.974,
       "recall_negative": 0.967,
       "recall_neutral": 0.974,
       "recall_positive": 0.978
     },
-    "Neural network (16) test": {
+    "Neural network test": {
       "accuracy": 0.575,
       "recall_negative": 0.494,
       "recall_neutral": 0.611,

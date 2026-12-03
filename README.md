@@ -30,7 +30,7 @@ Numbers come from [`Final/tweeteval_results.json`](Final/tweeteval_results.json)
 [TweetEval](https://huggingface.co/datasets/cardiffnlp/tweet_eval), `sentiment` subset (SemEval-2017 Task 4A): 45,615 train / 2,000 validation / 12,284 test tweets. The notebook downloads it to `Final/data/`, which git ignores.
 
 - **Cleaning:** decode literal `\uXXXX` escapes (5.6% of tweets), lowercase, links → `http`, @mentions → `@user`.
-- **Models:** fixed hyperparameters, no model selection (LR: `CountVectorizer()` on raw text + `LogisticRegression(lbfgs, max_iter=1000)`, from `sentiment_logistic_regression_bootcamp.ipynb`; network 16 hidden units, Adam, batch 200, 5 epochs, trained on CUDA / Apple MPS when available). The test set is used once.
+- **Models:** fixed hyperparameters, no model selection (LR: `CountVectorizer()` on raw text + `LogisticRegression(lbfgs, max_iter=1000)`; network 16 hidden units, Adam, batch 200, 5 epochs, trained on CUDA / Apple MPS when available). The test set is used once.
 
 ## Limitations
 
@@ -41,20 +41,16 @@ Numbers come from [`Final/tweeteval_results.json`](Final/tweeteval_results.json)
 ## Contents
 
 - `Final/mood_tweeteval.ipynb`: the analysis (load and clean, EDA, Logistic Regression, neural network, comparison, summary).
-- `Final/build_mood_tweeteval.py`: generates the notebook.
-- `Final/sentiment_logistic_regression_bootcamp.ipynb`: the team's standalone Logistic Regression notebook (source of the LR section).
 - `Final/figures/te/`: figures, numbered by notebook section.
 - `Final/MoodReach_Final.pptx` / `.pdf`: the earlier hand-made deck, not yet updated to this scope.
-- `Final/Investigation_Report.md`: requirements and the original plan.
 - `Midterm-presentation/`: midterm EDA, figures and slides (Oct 29).
 
 ## Reproduce
 
 ```bash
 uv venv .venv && source .venv/bin/activate
-uv pip install datasets pandas numpy scikit-learn matplotlib seaborn jupyter huggingface_hub pyarrow torch nbformat
+uv pip install datasets pandas numpy scikit-learn matplotlib seaborn jupyter huggingface_hub pyarrow torch
 cd Final
-python build_mood_tweeteval.py   # optional: regenerate the notebook
 jupyter nbconvert --to notebook --execute --inplace mood_tweeteval.ipynb   # ~1 min
 ```
 
