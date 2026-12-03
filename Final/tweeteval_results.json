@@ -8,26 +8,12 @@
     "val_in_train": 0,
     "test_in_train": 0
   },
-  "train_duplicates_dropped": 30,
-  "old_vs_new": {
-    "v1 AWS engagement (lexicon labels)": {
-      "mentions 'aws'": 0.8749,
-      "negative": 0.0654,
-      "neutral": 0.654,
-      "positive": 0.2807
-    },
-    "v2 TweetEval (human labels)": {
-      "mentions 'aws'": 0.0,
-      "negative": 0.19,
-      "neutral": 0.4587,
-      "positive": 0.3513
-    }
-  },
+  "train_duplicates_dropped": 32,
   "class_share": {
     "train": {
       "negative": 0.1556,
       "neutral": 0.4531,
-      "positive": 0.3913
+      "positive": 0.3914
     },
     "validation": {
       "negative": 0.156,
@@ -51,13 +37,13 @@
       "ALL-CAPS word": 0.231
     },
     "neutral": {
-      "words": 18.9828,
+      "words": 18.9825,
       "has link": 0.0022,
       "has @mention": 0.2852,
-      "has #hashtag": 0.1874,
+      "has #hashtag": 0.1873,
       "has '!'": 0.1252,
-      "has '?'": 0.1452,
-      "ALL-CAPS word": 0.223
+      "has '?'": 0.1453,
+      "ALL-CAPS word": 0.2229
     },
     "positive": {
       "words": 19.1475,
@@ -82,7 +68,7 @@
       "manslaughter",
       "dumb",
       "ridiculous",
-      "failed"
+      "fuck"
     ],
     "neutral": [
       "mariners",
@@ -125,9 +111,54 @@
     "draintheswamp",
     "hombres",
     "screamqueens",
-    "suppression"
+    "grayson"
   ],
+  "lr_top_words": {
+    "negative": [
+      "fuck",
+      "sad",
+      "shit",
+      "not",
+      "worst",
+      "hate",
+      "don",
+      "fucking",
+      "stupid",
+      "why",
+      "sucks",
+      "ass"
+    ],
+    "neutral": [
+      "gucci",
+      "shawn",
+      "do you",
+      "at",
+      "kane",
+      "murray",
+      "question",
+      "zayn",
+      "milan",
+      "or",
+      "ps4",
+      "real madrid"
+    ],
+    "positive": [
+      "happy",
+      "love",
+      "great",
+      "good",
+      "best",
+      "excited",
+      "amazing",
+      "awesome",
+      "can wait",
+      "fun",
+      "nice",
+      "perfect"
+    ]
+  },
   "mlp_device": "mps",
+  "lr_C": 1.0,
   "mlp_hidden": 16,
   "mlp_epochs": 5,
   "scores": {
@@ -137,27 +168,29 @@
       "recall_neutral": 1.0,
       "recall_positive": 0.0
     },
-    "TF-IDF + MLP (16) train": {
-      "accuracy": 0.975,
-      "recall_negative": 0.95,
-      "recall_neutral": 0.98,
-      "recall_positive": 0.977
+    "Logistic Regression train": {
+      "accuracy": 0.844,
+      "recall_negative": 0.591,
+      "recall_neutral": 0.924,
+      "recall_positive": 0.851
     },
-    "TF-IDF + MLP (16) test": {
-      "accuracy": 0.574,
-      "recall_negative": 0.425,
-      "recall_neutral": 0.656,
-      "recall_positive": 0.618
-    }
-  },
-  "aws_ood": {
-    "texts": 61541,
-    "share_with_aws_token": 0.8749,
-    "agreement_with_lexicon": 0.6696,
-    "pred_share": {
-      "negative": 0.0518,
-      "neutral": 0.7177,
-      "positive": 0.2304
+    "Logistic Regression test": {
+      "accuracy": 0.592,
+      "recall_negative": 0.328,
+      "recall_neutral": 0.768,
+      "recall_positive": 0.593
+    },
+    "Neural network (16) train": {
+      "accuracy": 0.974,
+      "recall_negative": 0.967,
+      "recall_neutral": 0.974,
+      "recall_positive": 0.978
+    },
+    "Neural network (16) test": {
+      "accuracy": 0.575,
+      "recall_negative": 0.494,
+      "recall_neutral": 0.611,
+      "recall_positive": 0.621
     }
   }
 }
