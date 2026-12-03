@@ -9,7 +9,9 @@ The AWS dataset is kept only as an **out-of-domain check** (section 5): agreemen
 
 1. Load and clean · 2. EDA · 3. Models · 4. Errors · 5. Out-of-domain check (AWS) · 6. Summary"""))
 C.append(code("""import json
+import os
 import re
+import time
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -38,7 +40,6 @@ def clean_text(text):
     return re.sub(r"@\\w+", " @user ", text).strip()
 
 
-import os
 os.makedirs("figures/te", exist_ok=True)"""))
 C.append(md("## 1. Load and clean"))
 C.append(code("""splits = {}
@@ -143,7 +144,6 @@ v = np.array(cv.get_feature_names_out())
 drift = pd.Series(np.log(fte / ftr), index=v).sort_values()
 test_only = drift.tail(12)[::-1]
 print("Words much more common in TEST than train:", test_only.index.tolist())
-oov = 1 - cv.transform(test.clean).sum() / CountVectorizer(token_pattern=r"(?u)\b[a-z][a-z']+\b").fit(test.clean).transform(test.clean).sum()
 RESULTS["test_drift_words"] = test_only.index.tolist()
 fig, ax = plt.subplots(figsize=(6, 3.6))
 test_only[::-1].plot.barh(ax=ax, color="#3b6fb6"); ax.set_xlabel("log(test share / train share)"); ax.set_title("Topics new in the test set")
@@ -162,14 +162,14 @@ C.append(code("""def scores(y, p):
 
 # MLP on GPU (CUDA / Apple MPS): same architecture as sklearn's MLPClassifier in v1
 # TF-IDF -> Linear(h) -> ReLU -> Linear(3); Adam lr 1e-3, batch 200, 5 epochs
-import time, torch
+import torch
 DEVICE = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 print("device:", DEVICE)
 tfidf = TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True).fit(train.clean)
 lab = {c: i for i, c in enumerate(ORDER)}
 
 
-Xtr, Xva, Xte = (tfidf.transform(d.clean).astype(np.float32) for d in (train, val, test))  # sparse, kept on CPU
+Xtr = tfidf.transform(train.clean).astype(np.float32)  # sparse, kept on CPU
 ytr = torch.tensor(train.mood.map(lab).to_numpy()).to(DEVICE)
 print("TF-IDF features:", Xtr.shape[1])
 
