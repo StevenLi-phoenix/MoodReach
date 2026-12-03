@@ -3,7 +3,7 @@ md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 C = []
 C.append(md("""# MoodReach Final (v2): tweet mood on human-labelled data (TweetEval)
 
-**Why a new dataset.** The engagement dataset used so far is AWS-related tech Twitter from 2016 (keyword-sampled, including unrelated Spanish "aws" tweets), and its mood label is a **lexicon score**, not a human judgement. A model trained on it learns the lexicon, not mood. We switch the mood task to **TweetEval Sentiment** (SemEval-2017, human-annotated, general-topic tweets, official train / validation / test split) and keep the same pipeline: TF-IDF + Multinomial Naive Bayes and TF-IDF + MLP.
+**Why a new dataset.** The engagement dataset used so far is AWS-related tech Twitter from 2016 (keyword-sampled, including unrelated Spanish "aws" tweets), and its mood label is a **lexicon score**, not a human judgement. A model trained on it learns the lexicon, not mood. We switch the mood task to **TweetEval Sentiment** (SemEval-2017, human-annotated, general-topic tweets, official train / validation / test split) and keep the same pipeline: TF-IDF + MLP.
 
 The AWS dataset is kept only as an **out-of-domain check** (section 5): agreement there is measured against lexicon labels, so it is not a true accuracy.
 
@@ -18,7 +18,6 @@ import seaborn as sns
 from huggingface_hub import hf_hub_download
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, recall_score
-from sklearn.naive_bayes import MultinomialNB
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
 
@@ -95,14 +94,10 @@ plt.tight_layout(); save("2_3_mood_words"); plt.show()
 RESULTS["top_words"] = top_words
 top_words"""))
 C.append(md("Unlike v1 (bot templates, Turkish/Dutch words, AWS jargon), the marker words here are actual mood words."))
-C.append(md("## 3. Models\n\nFixed hyperparameters, no model selection (NB alpha=1, MLP 1×16 hidden units, 5 epochs); the validation split is unused and the test set is used once. Metrics: **accuracy** and **recall per mood** (share of each true mood the model catches)."))
+C.append(md("## 3. Models\n\nFixed hyperparameters, no model selection (MLP 1×16 hidden units, 5 epochs); the validation split is unused and the test set is used once. Metrics: **accuracy** and **recall per mood** (share of each true mood the model catches)."))
 C.append(code("""def scores(y, p):
     rec = recall_score(y, p, labels=ORDER, average=None, zero_division=0)
     return {"accuracy": accuracy_score(y, p), **{f"recall_{c}": r for c, r in zip(ORDER, rec)}}
-
-# Naive Bayes: fixed alpha=1.0 (no model selection)
-best_alpha = 1.0
-nb = make_pipeline(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True), MultinomialNB(alpha=best_alpha)).fit(train.clean, train.mood)
 
 # MLP on GPU (CUDA / Apple MPS): same architecture as sklearn's MLPClassifier in v1
 # TF-IDF -> Linear(h) -> ReLU -> Linear(3); Adam lr 1e-3, batch 200, 5 epochs
@@ -163,14 +158,14 @@ mlp = TorchMLP()
 RESULTS["mlp_device"] = DEVICE
 
 rows = {"Baseline: always 'neutral'": scores(test.mood, np.full(len(test), "neutral"))}
-for name, m in [(f"TF-IDF + NB (alpha={best_alpha})", nb), (f"TF-IDF + MLP ({best_h})", mlp)]:
+for name, m in [(f"TF-IDF + MLP ({best_h})", mlp)]:
     rows[name + " train"] = scores(train.mood, m.predict(train.clean))
     rows[name + " test"] = scores(test.mood, m.predict(test.clean))
 table = pd.DataFrame(rows).T.round(3)
-RESULTS.update(nb_alpha=best_alpha, mlp_hidden=best_h, mlp_epochs=5, scores=table.to_dict("index"))
+RESULTS.update(mlp_hidden=best_h, mlp_epochs=5, scores=table.to_dict("index"))
 table"""))
-C.append(code("""fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
-for ax, (name, m) in zip(axes, [("TF-IDF + NB", nb), ("TF-IDF + MLP", mlp)]):
+C.append(code("""fig, ax = plt.subplots(figsize=(5, 4.2))
+for name, m in [("TF-IDF + MLP", mlp)]:
     p = m.predict(test.clean)
     ConfusionMatrixDisplay.from_predictions(test.mood, p, labels=ORDER, normalize="true", values_format=".2f", cmap="Purples", ax=ax, colorbar=False)
     ax.grid(False); ax.set_title(f"{name}: test acc {accuracy_score(test.mood, p):.2f}")
@@ -201,9 +196,9 @@ print(json.dumps(RESULTS["scores"], indent=1, default=float))"""))
 C.append(md("""## 6. Summary
 
 - **Data:** TweetEval Sentiment, human labels, general-topic tweets, official split (numbers in `tweeteval_results.json`).
-- **Models:** TF-IDF + NB and TF-IDF + MLP, fixed hyperparameters, evaluated once on test, metric accuracy.
+- **Models:** TF-IDF + MLP, fixed hyperparameters, evaluated once on test, metric accuracy.
 - **Out-of-domain:** on AWS tech tweets the model is compared with lexicon labels only; treat that as a sanity check.
 - **Limits:** TweetEval tweets are 2013–2017, English only, topic-sampled for SemEval; no engagement columns, so *reach* questions (Q2/Q3) still use the AWS dataset and stay scoped to AWS-related tech Twitter."""))
 nb = nbf.v4.new_notebook(); nb.cells = C
 nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
-nbf.write(nb, "/Users/lishuyu/Codes/MoodReach/Final/mood_tweeteval.ipynb")
+nbf.write(nb, "mood_tweeteval.ipynb")  # run from Final/

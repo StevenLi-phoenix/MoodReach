@@ -71,7 +71,6 @@
     ]
   },
   "mlp_device": "mps",
-  "nb_alpha": 1.0,
   "mlp_hidden": 16,
   "mlp_epochs": 5,
   "scores": {
@@ -80,18 +79,6 @@
       "recall_negative": 0.0,
       "recall_neutral": 1.0,
       "recall_positive": 0.0
-    },
-    "TF-IDF + NB (alpha=1.0) train": {
-      "accuracy": 0.749,
-      "recall_negative": 0.073,
-      "recall_neutral": 0.912,
-      "recall_positive": 0.829
-    },
-    "TF-IDF + NB (alpha=1.0) test": {
-      "accuracy": 0.526,
-      "recall_negative": 0.011,
-      "recall_neutral": 0.853,
-      "recall_positive": 0.573
     },
     "TF-IDF + MLP (16) train": {
       "accuracy": 0.975,
