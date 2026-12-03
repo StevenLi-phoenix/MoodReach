@@ -2,7 +2,7 @@
   "n_train_tweets": 50735,
   "n_test_tweets": 13803,
   "features": [
-    "Sentiment",
+    "MoodScore",
     "Hour",
     "IsWeekend",
     "Country_UnitedStates",
@@ -22,14 +22,14 @@
     "R2": -0.004760179833933176
   },
   "linear_regression_train": {
-    "MAE": 0.9596945216521627,
-    "RMSE": 1.2739160586070137,
-    "R2": 0.6236442788634816
+    "MAE": 0.9597217843323783,
+    "RMSE": 1.2739601994144303,
+    "R2": 0.6236181971870538
   },
   "linear_regression_test": {
-    "MAE": 1.0073546243420697,
-    "RMSE": 1.271260975004036,
-    "R2": 0.49148421779229823
+    "MAE": 1.006598567600143,
+    "RMSE": 1.2704283816353228,
+    "R2": 0.492150089286861
   },
   "best_ridge_lambda": 0.1,
   "best_lasso_lambda": 0.3981071705534973,
@@ -45,17 +45,17 @@
     {
       "Model": "Linear Regression",
       "Train R2": 0.6236,
-      "Test MAE": 1.0074,
-      "Test RMSE": 1.2713,
-      "Test R2": 0.4915,
+      "Test MAE": 1.0066,
+      "Test RMSE": 1.2704,
+      "Test R2": 0.4922,
       "Features used": 13
     },
     {
       "Model": "Ridge (L2)",
-      "Train R2": 0.618,
-      "Test MAE": 0.9822,
-      "Test RMSE": 1.2499,
-      "Test R2": 0.5084,
+      "Train R2": 0.6179,
+      "Test MAE": 0.9818,
+      "Test RMSE": 1.2496,
+      "Test R2": 0.5087,
       "Features used": 13
     },
     {
@@ -69,65 +69,65 @@
   ],
   "weights": [
     {
-      "Feature": "Sentiment",
+      "Feature": "MoodScore",
       "Category": "Mood",
-      "Linear Regression": 0.0148,
-      "Ridge (L2)": 0.0111,
-      "Lasso (L1)": 0.0
+      "Linear Regression": 0.0103,
+      "Ridge (L2)": 0.0035,
+      "Lasso (L1)": -0.0
     },
     {
       "Feature": "Hour",
       "Category": "Time",
-      "Linear Regression": 0.0325,
-      "Ridge (L2)": 0.0265,
+      "Linear Regression": 0.0326,
+      "Ridge (L2)": 0.0264,
       "Lasso (L1)": 0.0
     },
     {
       "Feature": "IsWeekend",
       "Category": "Time",
       "Linear Regression": -0.0302,
-      "Ridge (L2)": -0.0287,
+      "Ridge (L2)": -0.0288,
       "Lasso (L1)": -0.0
     },
     {
       "Feature": "Country_UnitedStates",
       "Category": "Place",
-      "Linear Regression": -0.174,
-      "Ridge (L2)": -0.1205,
+      "Linear Regression": -0.1733,
+      "Ridge (L2)": -0.1201,
       "Lasso (L1)": -0.0
     },
     {
       "Feature": "Country_UnitedKingdom",
       "Category": "Place",
-      "Linear Regression": -0.0214,
-      "Ridge (L2)": -0.0001,
+      "Linear Regression": -0.0206,
+      "Ridge (L2)": 0.0003,
       "Lasso (L1)": 0.0
     },
     {
       "Feature": "Country_India",
       "Category": "Place",
-      "Linear Regression": -0.1209,
-      "Ridge (L2)": -0.0963,
+      "Linear Regression": -0.1206,
+      "Ridge (L2)": -0.0962,
       "Lasso (L1)": -0.0
     },
     {
       "Feature": "Country_Germany",
       "Category": "Place",
-      "Linear Regression": -0.1262,
-      "Ridge (L2)": -0.0893,
+      "Linear Regression": -0.1258,
+      "Ridge (L2)": -0.0891,
       "Lasso (L1)": -0.0
     },
     {
       "Feature": "Country_Australia",
       "Category": "Place",
-      "Linear Regression": -0.0475,
-      "Ridge (L2)": -0.04,
+      "Linear Regression": -0.0472,
+      "Ridge (L2)": -0.0398,
       "Lasso (L1)": -0.0
     },
     {
       "Feature": "Klout",
       "Category": "Author",
-      "Linear Regression": 1.6382,
+      "Linear Regression": 1.6385,
       "Ridge (L2)": 1.4829,
       "Lasso (L1)": 1.4262
     },
@@ -135,21 +135,21 @@
       "Feature": "Klout_missing",
       "Category": "Author",
       "Linear Regression": -0.1033,
-      "Ridge (L2)": -0.0919,
+      "Ridge (L2)": -0.092,
       "Lasso (L1)": -0.0
     },
     {
       "Feature": "Gender_Male",
       "Category": "Author",
-      "Linear Regression": -0.0902,
-      "Ridge (L2)": -0.0863,
+      "Linear Regression": -0.09,
+      "Ridge (L2)": -0.086,
       "Lasso (L1)": -0.0
     },
     {
       "Feature": "Gender_Female",
       "Category": "Author",
-      "Linear Regression": -0.0628,
-      "Ridge (L2)": -0.0631,
+      "Linear Regression": -0.0632,
+      "Ridge (L2)": -0.0632,
       "Lasso (L1)": -0.0
     },
     {
@@ -164,9 +164,9 @@
     {
       "Category": "Mood",
       "Features": 1,
-      "Sum of |weights|": 0.0148,
-      "Test R2 lost when dropped": -0.0001,
-      "Test R2 alone": -0.0048
+      "Sum of |weights|": 0.0103,
+      "Test R2 lost when dropped": 0.0006,
+      "Test R2 alone": -0.0096
     },
     {
       "Category": "Time",
@@ -178,15 +178,15 @@
     {
       "Category": "Place",
       "Features": 5,
-      "Sum of |weights|": 0.49,
-      "Test R2 lost when dropped": -0.0024,
+      "Sum of |weights|": 0.4875,
+      "Test R2 lost when dropped": -0.0023,
       "Test R2 alone": 0.0185
     },
     {
       "Category": "Author",
       "Features": 5,
-      "Sum of |weights|": 1.9199,
-      "Test R2 lost when dropped": 0.4729,
+      "Sum of |weights|": 1.9205,
+      "Test R2 lost when dropped": 0.4785,
       "Test R2 alone": 0.4935
     }
   ],
@@ -199,7 +199,7 @@
     {
       "Model": "Linear Regression",
       "typical miss factor (x)": 2.4,
-      "within 2x of the truth (%)": 40.8
+      "within 2x of the truth (%)": 40.75
     }
   ]
 }

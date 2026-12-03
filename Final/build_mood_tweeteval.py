@@ -214,6 +214,13 @@ class TorchMLP:  # gives the torch net the same .predict(texts) interface as the
     def predict(self, texts):
         return predict(net, tfidf.transform(texts).astype(np.float32).tocsr())
 
+    def predict_proba(self, texts):
+        X = tfidf.transform(texts).astype(np.float32).tocsr()
+        net.eval()
+        with torch.no_grad():
+            out = [torch.softmax(net(batch(X, np.arange(i, min(i + 2048, X.shape[0])))), 1).cpu() for i in range(0, X.shape[0], 2048)]
+        return torch.cat(out).numpy()
+
 
 mlp = TorchMLP()
 RESULTS["mlp_device"] = DEVICE
@@ -236,10 +243,15 @@ C.append(code("""test = test.assign(pred=mlp.predict(test.clean))
 wrong = test[test.mood != test.pred]
 pd.set_option("display.max_colwidth", 140)
 wrong.sample(10, random_state=SEED)[["text", "mood", "pred"]]"""))
-C.append(md("## 5. Out-of-domain check: the AWS engagement dataset\n\nThe v1 dataset is applied to the TweetEval-trained MLP. Its labels are a lexicon score, so the number below is **agreement with the lexicon**, not accuracy; a reliable number needs a hand-labelled sample."))
+C.append(md("## 5. Out-of-domain check: the AWS engagement dataset\n\nThis section also writes `data/aws_mood_pred.csv`: the MLP's mood for every AWS tweet, which Q2 and Q3 use as their Mood feature.\n\nThe v1 dataset is applied to the TweetEval-trained MLP. Its labels are a lexicon score, so the number below is **agreement with the lexicon**, not accuracy; a reliable number needs a hand-labelled sample."))
 C.append(code("""p = hf_hub_download("haoxianc/paakhim10_tweets-and-engagement-metrics", "tweets-engagement-metrics.csv", repo_type="dataset", local_dir="data")
 aws = pd.read_csv(p, low_memory=False).drop_duplicates("TweetID")
 aws["text"] = aws["text"].astype(str)
+# Export the human-trained mood for every AWS tweet: Q2 / Q3 use it instead of the lexicon score
+proba = mlp.predict_proba(aws["text"].map(clean_text))
+pd.DataFrame({"TweetID": aws["TweetID"].to_numpy(), "MoodScore": proba[:, 2] - proba[:, 0],
+              "MoodPred": np.array(ORDER)[proba.argmax(1)]}).to_csv("data/aws_mood_pred.csv", index=False)
+print("wrote data/aws_mood_pred.csv (MoodScore = P(positive) - P(negative), range -1..1)")
 aws["lex"] = pd.cut(aws["Sentiment"], [-np.inf, -1e-9, 1e-9, np.inf], labels=ORDER).astype(str)
 aws["clean"] = aws["text"].map(clean_text)
 aws = aws.drop_duplicates("clean")
