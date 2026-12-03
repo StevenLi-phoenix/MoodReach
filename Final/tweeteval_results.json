@@ -1,0 +1,119 @@
+{
+  "sizes": {
+    "train": 45615,
+    "validation": 2000,
+    "test": 12284
+  },
+  "cross_split_duplicates": {
+    "val_in_train": 0,
+    "test_in_train": 0
+  },
+  "train_duplicates_dropped": 30,
+  "class_share": {
+    "train": {
+      "negative": 0.1556,
+      "neutral": 0.4531,
+      "positive": 0.3913
+    },
+    "validation": {
+      "negative": 0.156,
+      "neutral": 0.4345,
+      "positive": 0.4095
+    },
+    "test": {
+      "negative": 0.3233,
+      "neutral": 0.4833,
+      "positive": 0.1933
+    }
+  },
+  "top_words": {
+    "negative": [
+      "idiot",
+      "sucks",
+      "disappointed",
+      "stupid",
+      "worst",
+      "fucked",
+      "terrible",
+      "worse",
+      "manslaughter",
+      "dumb",
+      "ridiculous",
+      "failed"
+    ],
+    "neutral": [
+      "mariners",
+      "gea",
+      "exclusive",
+      "trndnl",
+      "trends",
+      "deadline",
+      "bid",
+      "appeared",
+      "preview",
+      "gucci",
+      "redskins",
+      "oliseh"
+    ],
+    "positive": [
+      "amazing",
+      "congrats",
+      "excited",
+      "awesome",
+      "blessed",
+      "congratulations",
+      "exciting",
+      "happy",
+      "fantastic",
+      "enjoyed",
+      "brilliant",
+      "excellent"
+    ]
+  },
+  "mlp_device": "mps",
+  "nb_alpha": 1.0,
+  "mlp_hidden": 16,
+  "mlp_epochs": 5,
+  "scores": {
+    "Baseline: always 'neutral'": {
+      "accuracy": 0.483,
+      "recall_negative": 0.0,
+      "recall_neutral": 1.0,
+      "recall_positive": 0.0
+    },
+    "TF-IDF + NB (alpha=1.0) train": {
+      "accuracy": 0.749,
+      "recall_negative": 0.073,
+      "recall_neutral": 0.912,
+      "recall_positive": 0.829
+    },
+    "TF-IDF + NB (alpha=1.0) test": {
+      "accuracy": 0.526,
+      "recall_negative": 0.011,
+      "recall_neutral": 0.853,
+      "recall_positive": 0.573
+    },
+    "TF-IDF + MLP (16) train": {
+      "accuracy": 0.975,
+      "recall_negative": 0.95,
+      "recall_neutral": 0.98,
+      "recall_positive": 0.977
+    },
+    "TF-IDF + MLP (16) test": {
+      "accuracy": 0.574,
+      "recall_negative": 0.425,
+      "recall_neutral": 0.656,
+      "recall_positive": 0.618
+    }
+  },
+  "aws_ood": {
+    "texts": 61541,
+    "share_with_aws_token": 0.8749,
+    "agreement_with_lexicon": 0.6696,
+    "pred_share": {
+      "negative": 0.0518,
+      "neutral": 0.7177,
+      "positive": 0.2304
+    }
+  }
+}

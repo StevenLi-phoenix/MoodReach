@@ -1,0 +1,209 @@
+import nbformat as nbf
+md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
+C = []
+C.append(md("""# MoodReach Final (v2): tweet mood on human-labelled data (TweetEval)
+
+**Why a new dataset.** The engagement dataset used so far is AWS-related tech Twitter from 2016 (keyword-sampled, including unrelated Spanish "aws" tweets), and its mood label is a **lexicon score**, not a human judgement. A model trained on it learns the lexicon, not mood. We switch the mood task to **TweetEval Sentiment** (SemEval-2017, human-annotated, general-topic tweets, official train / validation / test split) and keep the same pipeline: TF-IDF + Multinomial Naive Bayes and TF-IDF + MLP.
+
+The AWS dataset is kept only as an **out-of-domain check** (section 5): agreement there is measured against lexicon labels, so it is not a true accuracy.
+
+1. Load and clean · 2. EDA · 3. Models · 4. Errors · 5. Out-of-domain check (AWS) · 6. Summary"""))
+C.append(code("""import json
+import re
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+from huggingface_hub import hf_hub_download
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, recall_score
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.neural_network import MLPClassifier
+from sklearn.pipeline import make_pipeline
+
+sns.set_theme(style="whitegrid")
+SEED = 42
+ORDER = ["negative", "neutral", "positive"]
+PALETTE = {"negative": "#d1495b", "neutral": "#9a9a9a", "positive": "#2e9e6a"}
+RESULTS = {}
+
+
+def save(name):
+    plt.savefig(f"figures/te/{name}.png", dpi=120, bbox_inches="tight")
+
+
+def clean_text(text):
+    \"\"\"Lowercase; links -> 'http'; @mentions -> '@user' (same cleaning as v1).\"\"\"
+    text = re.sub(r"https?://\\S+", " http ", str(text).lower())
+    return re.sub(r"@\\w+", " @user ", text).strip()
+
+
+import os
+os.makedirs("figures/te", exist_ok=True)"""))
+C.append(md("## 1. Load and clean"))
+C.append(code("""splits = {}
+for s in ["train", "validation", "test"]:
+    p = hf_hub_download("cardiffnlp/tweet_eval", f"sentiment/{s}-00000-of-00001.parquet", repo_type="dataset", local_dir="data/tweet_eval")
+    d = pd.read_parquet(p)
+    d["mood"] = d["label"].map(dict(enumerate(ORDER)))
+    d["clean"] = d["text"].map(clean_text)
+    d["n_words"] = d["text"].str.split().str.len()
+    splits[s] = d
+train, val, test = splits["train"], splits["validation"], splits["test"]
+sizes = {s: len(d) for s, d in splits.items()}
+print(sizes)
+# leakage check: identical cleaned texts shared across splits
+tr = set(train.clean)
+overlap = {"val_in_train": int(val.clean.isin(tr).sum()), "test_in_train": int(test.clean.isin(tr).sum())}
+print("cross-split duplicate texts:", overlap)
+train_dupes = int(train.clean.duplicated().sum())
+print("duplicate texts inside train:", train_dupes)
+train = train.drop_duplicates("clean")
+RESULTS.update(sizes=sizes, cross_split_duplicates=overlap, train_duplicates_dropped=train_dupes)
+train.sample(5, random_state=SEED)[["text", "mood"]]"""))
+C.append(md("## 2. EDA\n\n### 2.1 Label mix per split"))
+C.append(code("""share = pd.DataFrame({s: d["mood"].value_counts(normalize=True) for s, d in [("train", train), ("validation", val), ("test", test)]}).reindex(ORDER)
+ax = share.T.plot.bar(stacked=True, color=[PALETTE[c] for c in ORDER], figsize=(6, 3.6), rot=0)
+ax.set_ylabel("share of tweets"); ax.set_title("Mood mix by split (human labels)")
+ax.legend(bbox_to_anchor=(1, 1))
+save("2_1_label_mix"); plt.show()
+RESULTS["class_share"] = share.round(4).to_dict()
+share.round(3)"""))
+C.append(md("Neutral is the largest class but far from two thirds (v1 lexicon labels: 67% neutral). Note the **test set is more negative** than train: a shift the model has to survive."))
+C.append(code("""fig, ax = plt.subplots(figsize=(6, 3.4))
+for c in ORDER:
+    sns.kdeplot(train.loc[train.mood == c, "n_words"], ax=ax, label=c, color=PALETTE[c], bw_adjust=1.5)
+ax.set_xlabel("words per tweet"); ax.set_title("Tweet length by mood (train)"); ax.legend()
+save("2_2_length"); plt.show()
+train.groupby("mood")["n_words"].median()"""))
+C.append(md("### 2.3 Which words mark each mood? (log-odds, words in ≥30 tweets)"))
+C.append(code("""vec = CountVectorizer(min_df=30, binary=True, token_pattern=r"(?u)\\b[a-z][a-z']+\\b")
+B = vec.fit_transform(train["clean"])
+vocab = np.array(vec.get_feature_names_out())
+top_words = {}
+fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
+for ax, cls in zip(axes, ORDER):
+    in_cls = (train["mood"] == cls).to_numpy()
+    a = np.asarray(B[in_cls].sum(axis=0)).ravel() + 1
+    b = np.asarray(B[~in_cls].sum(axis=0)).ravel() + 1
+    lo = np.log(a / in_cls.sum()) - np.log(b / (~in_cls).sum())
+    idx = np.argsort(lo)[-12:]
+    top_words[cls] = vocab[idx][::-1].tolist()
+    ax.barh(vocab[idx], lo[idx], color=PALETTE[cls]); ax.set_title(f"Words that mark {cls} tweets"); ax.set_xlabel("log-odds vs other moods")
+plt.tight_layout(); save("2_3_mood_words"); plt.show()
+RESULTS["top_words"] = top_words
+top_words"""))
+C.append(md("Unlike v1 (bot templates, Turkish/Dutch words, AWS jargon), the marker words here are actual mood words."))
+C.append(md("## 3. Models\n\nFixed hyperparameters, no model selection (NB alpha=1, MLP 1×16 hidden units, 5 epochs); the validation split is unused and the test set is used once. Metrics: **accuracy** and **recall per mood** (share of each true mood the model catches)."))
+C.append(code("""def scores(y, p):
+    rec = recall_score(y, p, labels=ORDER, average=None, zero_division=0)
+    return {"accuracy": accuracy_score(y, p), **{f"recall_{c}": r for c, r in zip(ORDER, rec)}}
+
+# Naive Bayes: fixed alpha=1.0 (no model selection)
+best_alpha = 1.0
+nb = make_pipeline(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True), MultinomialNB(alpha=best_alpha)).fit(train.clean, train.mood)
+
+# MLP on GPU (CUDA / Apple MPS): same architecture as sklearn's MLPClassifier in v1
+# TF-IDF -> Linear(h) -> ReLU -> Linear(3); Adam lr 1e-3, batch 200, 5 epochs
+import time, torch
+DEVICE = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+print("device:", DEVICE)
+tfidf = TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True).fit(train.clean)
+lab = {c: i for i, c in enumerate(ORDER)}
+
+
+Xtr, Xva, Xte = (tfidf.transform(d.clean).astype(np.float32) for d in (train, val, test))  # sparse, kept on CPU
+ytr = torch.tensor(train.mood.map(lab).to_numpy()).to(DEVICE)
+print("TF-IDF features:", Xtr.shape[1])
+
+
+def batch(X, idx):  # densify one mini-batch and move it to the GPU
+    return torch.from_numpy(X[idx].toarray()).to(DEVICE)
+
+
+def predict(net, X):
+    net.eval()
+    with torch.no_grad():
+        out = [net(batch(X, np.arange(i, min(i + 2048, X.shape[0])))).argmax(1).cpu() for i in range(0, X.shape[0], 2048)]
+    return np.array(ORDER)[torch.cat(out).numpy()]
+
+
+def fit_mlp(h, epochs=5):
+    # fixed hidden size and epoch count: no model selection, no early stopping
+    torch.manual_seed(SEED)
+    net = torch.nn.Sequential(torch.nn.Linear(Xtr.shape[1], h), torch.nn.ReLU(), torch.nn.Linear(h, 3)).to(DEVICE)
+    opt = torch.optim.Adam(net.parameters(), lr=1e-3)
+    g = torch.Generator().manual_seed(SEED)
+    t0 = time.time()
+    for ep in range(epochs):
+        net.train()
+        total = 0.0
+        for idx in torch.randperm(Xtr.shape[0], generator=g).split(200):
+            opt.zero_grad()
+            loss = torch.nn.functional.cross_entropy(net(batch(Xtr, idx.numpy())), ytr[idx.to(DEVICE)])
+            loss.backward()
+            opt.step()
+            total += loss.item() * len(idx)
+        print(f"epoch {ep + 1}: train loss {total / Xtr.shape[0]:.4f}")
+    print(f"{time.time() - t0:.0f}s on {DEVICE}")
+    return net
+
+
+best_h = 16  # small hidden layer: demo only
+net = fit_mlp(best_h)
+
+
+class TorchMLP:  # gives the torch net the same .predict(texts) interface as the sklearn pipelines
+    def predict(self, texts):
+        return predict(net, tfidf.transform(texts).astype(np.float32).tocsr())
+
+
+mlp = TorchMLP()
+RESULTS["mlp_device"] = DEVICE
+
+rows = {"Baseline: always 'neutral'": scores(test.mood, np.full(len(test), "neutral"))}
+for name, m in [(f"TF-IDF + NB (alpha={best_alpha})", nb), (f"TF-IDF + MLP ({best_h})", mlp)]:
+    rows[name + " train"] = scores(train.mood, m.predict(train.clean))
+    rows[name + " test"] = scores(test.mood, m.predict(test.clean))
+table = pd.DataFrame(rows).T.round(3)
+RESULTS.update(nb_alpha=best_alpha, mlp_hidden=best_h, mlp_epochs=5, scores=table.to_dict("index"))
+table"""))
+C.append(code("""fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
+for ax, (name, m) in zip(axes, [("TF-IDF + NB", nb), ("TF-IDF + MLP", mlp)]):
+    p = m.predict(test.clean)
+    ConfusionMatrixDisplay.from_predictions(test.mood, p, labels=ORDER, normalize="true", values_format=".2f", cmap="Purples", ax=ax, colorbar=False)
+    ax.grid(False); ax.set_title(f"{name}: test acc {accuracy_score(test.mood, p):.2f}")
+plt.tight_layout(); save("3_1_confusion"); plt.show()"""))
+C.append(md("## 4. Errors: what the MLP gets wrong"))
+C.append(code("""test = test.assign(pred=mlp.predict(test.clean))
+wrong = test[test.mood != test.pred]
+pd.set_option("display.max_colwidth", 140)
+wrong.sample(10, random_state=SEED)[["text", "mood", "pred"]]"""))
+C.append(md("## 5. Out-of-domain check: the AWS engagement dataset\n\nThe v1 dataset is applied to the TweetEval-trained MLP. Its labels are a lexicon score, so the number below is **agreement with the lexicon**, not accuracy; a reliable number needs a hand-labelled sample."))
+C.append(code("""p = hf_hub_download("haoxianc/paakhim10_tweets-and-engagement-metrics", "tweets-engagement-metrics.csv", repo_type="dataset", local_dir="data")
+aws = pd.read_csv(p, low_memory=False).drop_duplicates("TweetID")
+aws["text"] = aws["text"].astype(str)
+aws["lex"] = pd.cut(aws["Sentiment"], [-np.inf, -1e-9, 1e-9, np.inf], labels=ORDER).astype(str)
+aws["clean"] = aws["text"].map(clean_text)
+aws = aws.drop_duplicates("clean")
+aws_share = float(aws.clean.str.contains(r"\\baws\\b").mean())
+aws["pred"] = mlp.predict(aws.clean)
+agree = float((aws.pred == aws.lex).mean())
+print(f"{len(aws):,} unique AWS-dataset texts; {aws_share:.1%} contain the token 'aws'")
+print(f"MLP vs lexicon label agreement: {agree:.3f}")
+ct = pd.crosstab(aws.lex, aws.pred, normalize="index").reindex(index=ORDER, columns=ORDER).round(2)
+RESULTS["aws_ood"] = {"texts": int(len(aws)), "share_with_aws_token": round(aws_share, 4), "agreement_with_lexicon": round(agree, 4),
+                     "pred_share": aws.pred.value_counts(normalize=True).reindex(ORDER).round(4).to_dict()}
+ct"""))
+C.append(code("""json.dump(RESULTS, open("tweeteval_results.json", "w"), indent=2, default=float)
+print(json.dumps(RESULTS["scores"], indent=1, default=float))"""))
+C.append(md("""## 6. Summary
+
+- **Data:** TweetEval Sentiment, human labels, general-topic tweets, official split (numbers in `tweeteval_results.json`).
+- **Models:** TF-IDF + NB and TF-IDF + MLP, fixed hyperparameters, evaluated once on test, metric accuracy.
+- **Out-of-domain:** on AWS tech tweets the model is compared with lexicon labels only; treat that as a sanity check.
+- **Limits:** TweetEval tweets are 2013–2017, English only, topic-sampled for SemEval; no engagement columns, so *reach* questions (Q2/Q3) still use the AWS dataset and stay scoped to AWS-related tech Twitter."""))
+nb = nbf.v4.new_notebook(); nb.cells = C
+nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+nbf.write(nb, "/Users/lishuyu/Codes/MoodReach/Final/mood_tweeteval.ipynb")
