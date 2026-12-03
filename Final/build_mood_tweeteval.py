@@ -61,23 +61,65 @@ print("duplicate texts inside train:", train_dupes)
 train = train.drop_duplicates("clean")
 RESULTS.update(sizes=sizes, cross_split_duplicates=overlap, train_duplicates_dropped=train_dupes)
 train.sample(5, random_state=SEED)[["text", "mood"]]"""))
-C.append(md("## 2. EDA\n\n### 2.1 Label mix per split"))
-C.append(code("""share = pd.DataFrame({s: d["mood"].value_counts(normalize=True) for s, d in [("train", train), ("validation", val), ("test", test)]}).reindex(ORDER)
+C.append(md(r"""## 2. EDA
+
+### 2.1 Old vs new data: why we switched
+Same lens on both datasets: who is talking (share of tweets mentioning AWS) and how the label was made."""))
+C.append(code(r"""p_old = hf_hub_download("haoxianc/paakhim10_tweets-and-engagement-metrics", "tweets-engagement-metrics.csv", repo_type="dataset", local_dir="data")
+old = pd.read_csv(p_old, low_memory=False).drop_duplicates("TweetID")
+old["clean"] = old["text"].astype(str).map(clean_text)
+old = old.drop_duplicates("clean")
+old["mood"] = pd.cut(old["Sentiment"], [-np.inf, -1e-9, 1e-9, np.inf], labels=ORDER).astype(str)
+allte = pd.concat([train, val, test])
+cmp = pd.DataFrame({
+    "v1 AWS engagement (lexicon labels)": [old.clean.str.contains(r"\baws\b").mean(), *old.mood.value_counts(normalize=True).reindex(ORDER)],
+    "v2 TweetEval (human labels)": [allte.clean.str.contains(r"\baws\b").mean(), *allte.mood.value_counts(normalize=True).reindex(ORDER)],
+}, index=["mentions 'aws'", *ORDER]).T
+fig, axes = plt.subplots(1, 2, figsize=(12, 3.4))
+cmp["mentions 'aws'"].plot.barh(ax=axes[0], color=["#bbbbbb", "#3b6fb6"])
+axes[0].set_xlim(0, 1); axes[0].set_title("Share of tweets containing 'aws'")
+for i, v in enumerate(cmp["mentions 'aws'"]):
+    axes[0].text(v + 0.01, i, f"{v:.1%}", va="center")
+cmp[ORDER].plot.barh(stacked=True, ax=axes[1], color=[PALETTE[c] for c in ORDER], legend=False)
+axes[1].set_title("Mood mix"); axes[1].set_yticklabels([])
+axes[1].legend(ORDER, bbox_to_anchor=(1, 1))
+plt.tight_layout(); save("2_1_old_vs_new"); plt.show()
+RESULTS["old_vs_new"] = cmp.round(4).to_dict("index")
+print(f"v1: {len(old):,} unique texts | v2: {len(allte):,} tweets")
+cmp.round(3)"""))
+C.append(md("### 2.2 Label mix per split"))
+C.append(code(r"""share = pd.DataFrame({s: d["mood"].value_counts(normalize=True) for s, d in [("train", train), ("validation", val), ("test", test)]}).reindex(ORDER)
 ax = share.T.plot.bar(stacked=True, color=[PALETTE[c] for c in ORDER], figsize=(6, 3.6), rot=0)
-ax.set_ylabel("share of tweets"); ax.set_title("Mood mix by split (human labels)")
-ax.legend(bbox_to_anchor=(1, 1))
-save("2_1_label_mix"); plt.show()
+for i, s in enumerate(share.columns):
+    bottom = 0
+    for c in ORDER:
+        v = share.loc[c, s]; ax.text(i, bottom + v / 2, f"{v:.0%}", ha="center", va="center", color="white", fontsize=9); bottom += v
+ax.set_ylabel("share of tweets"); ax.set_title("Mood mix by split (human labels)"); ax.legend(bbox_to_anchor=(1, 1))
+save("2_2_label_mix"); plt.show()
 RESULTS["class_share"] = share.round(4).to_dict()
 share.round(3)"""))
-C.append(md("Neutral is the largest class but far from two thirds (v1 lexicon labels: 67% neutral). Note the **test set is more negative** than train: a shift the model has to survive."))
-C.append(code("""fig, ax = plt.subplots(figsize=(6, 3.4))
-for c in ORDER:
-    sns.kdeplot(train.loc[train.mood == c, "n_words"], ax=ax, label=c, color=PALETTE[c], bw_adjust=1.5)
-ax.set_xlabel("words per tweet"); ax.set_title("Tweet length by mood (train)"); ax.legend()
-save("2_2_length"); plt.show()
-train.groupby("mood")["n_words"].median()"""))
-C.append(md("### 2.3 Which words mark each mood? (log-odds, words in ≥30 tweets)"))
-C.append(code("""vec = CountVectorizer(min_df=30, binary=True, token_pattern=r"(?u)\\b[a-z][a-z']+\\b")
+C.append(md("### 2.3 Surface features by mood (train)"))
+C.append(code(r"""feat = pd.DataFrame({
+    "mood": train.mood,
+    "words": train.n_words,
+    "has link": train.clean.str.contains(r"\bhttp\b"),
+    "has @mention": train.clean.str.contains("@user"),
+    "has #hashtag": train.text.str.contains("#"),
+    "has '!'": train.text.str.contains("!"),
+    "has '?'": train.text.str.contains(r"\?"),
+    "ALL-CAPS word": train.text.str.contains(r"\b[A-Z]{3,}\b"),
+})
+by_mood = feat.groupby("mood").mean().reindex(ORDER)
+fig, axes = plt.subplots(1, 2, figsize=(13, 3.8), gridspec_kw={"width_ratios": [1, 2.4]})
+sns.boxplot(data=feat, x="mood", y="words", order=ORDER, palette=PALETTE, hue="mood", legend=False, ax=axes[0], showfliers=False)
+axes[0].set_title("Words per tweet")
+by_mood.drop(columns="words").T.plot.bar(ax=axes[1], color=[PALETTE[c] for c in ORDER], rot=0)
+axes[1].set_ylabel("share of tweets"); axes[1].set_title("Surface features by mood")
+plt.tight_layout(); save("2_3_features_by_mood"); plt.show()
+RESULTS["features_by_mood"] = by_mood.round(4).to_dict("index")
+by_mood.round(3)"""))
+C.append(md("### 2.4 Which words mark each mood? (log-odds vs the other two moods, words in ≥30 train tweets)"))
+C.append(code(r"""vec = CountVectorizer(min_df=30, binary=True, token_pattern=r"(?u)\b[a-z][a-z']+\b")
 B = vec.fit_transform(train["clean"])
 vocab = np.array(vec.get_feature_names_out())
 top_words = {}
@@ -90,10 +132,29 @@ for ax, cls in zip(axes, ORDER):
     idx = np.argsort(lo)[-12:]
     top_words[cls] = vocab[idx][::-1].tolist()
     ax.barh(vocab[idx], lo[idx], color=PALETTE[cls]); ax.set_title(f"Words that mark {cls} tweets"); ax.set_xlabel("log-odds vs other moods")
-plt.tight_layout(); save("2_3_mood_words"); plt.show()
+plt.tight_layout(); save("2_4_mood_words"); plt.show()
 RESULTS["top_words"] = top_words
 top_words"""))
-C.append(md("Unlike v1 (bot templates, Turkish/Dutch words, AWS jargon), the marker words here are actual mood words."))
+C.append(md("### 2.5 Topic drift between train and test\nTweetEval was collected around topics; the test year (SemEval-2017) covers different topics than train. Words far more common in test than train show the drift."))
+C.append(code(r"""cv = CountVectorizer(min_df=20, binary=True, token_pattern=r"(?u)\b[a-z][a-z']+\b").fit(pd.concat([train.clean, test.clean]))
+ftr = np.asarray(cv.transform(train.clean).mean(axis=0)).ravel() + 1e-4
+fte = np.asarray(cv.transform(test.clean).mean(axis=0)).ravel() + 1e-4
+v = np.array(cv.get_feature_names_out())
+drift = pd.Series(np.log(fte / ftr), index=v).sort_values()
+test_only = drift.tail(12)[::-1]
+print("Words much more common in TEST than train:", test_only.index.tolist())
+oov = 1 - cv.transform(test.clean).sum() / CountVectorizer(token_pattern=r"(?u)\b[a-z][a-z']+\b").fit(test.clean).transform(test.clean).sum()
+RESULTS["test_drift_words"] = test_only.index.tolist()
+fig, ax = plt.subplots(figsize=(6, 3.6))
+test_only[::-1].plot.barh(ax=ax, color="#3b6fb6"); ax.set_xlabel("log(test share / train share)"); ax.set_title("Topics new in the test set")
+save("2_5_topic_drift"); plt.show()"""))
+C.append(md("""**EDA takeaways**
+
+1. **Old data was one community:** 87.5% of v1 texts contain "aws"; TweetEval has none. v1 labels were 65% neutral by lexicon, TweetEval 46% neutral by human annotators.
+2. **Test is more negative than train** (32% vs 16% negative): a label shift the model must survive; always guessing "neutral" gives 48% on test.
+3. **Surface features barely separate moods,** except "!" (33% of positive tweets vs 13% for the others) and "?" (less common in positive tweets). Length is ~19–20 words for every mood.
+4. **Marker words are real mood words** (idiot, worst / amazing, congrats); neutral is marked by news and sports topics.
+5. **Topic drift:** test words like bannon, melania, aleppo, fidel are rare in train (2016–17 politics), so the model meets many unseen topics."""))
 C.append(md("## 3. Models\n\nFixed hyperparameters, no model selection (MLP 1×16 hidden units, 5 epochs); the validation split is unused and the test set is used once. Metrics: **accuracy** and **recall per mood** (share of each true mood the model catches)."))
 C.append(code("""def scores(y, p):
     rec = recall_score(y, p, labels=ORDER, average=None, zero_division=0)

@@ -9,6 +9,20 @@
     "test_in_train": 0
   },
   "train_duplicates_dropped": 30,
+  "old_vs_new": {
+    "v1 AWS engagement (lexicon labels)": {
+      "mentions 'aws'": 0.8749,
+      "negative": 0.0654,
+      "neutral": 0.654,
+      "positive": 0.2807
+    },
+    "v2 TweetEval (human labels)": {
+      "mentions 'aws'": 0.0,
+      "negative": 0.19,
+      "neutral": 0.4587,
+      "positive": 0.3513
+    }
+  },
   "class_share": {
     "train": {
       "negative": 0.1556,
@@ -24,6 +38,35 @@
       "negative": 0.3233,
       "neutral": 0.4833,
       "positive": 0.1933
+    }
+  },
+  "features_by_mood": {
+    "negative": {
+      "words": 20.2193,
+      "has link": 0.0028,
+      "has @mention": 0.2866,
+      "has #hashtag": 0.1515,
+      "has '!'": 0.1265,
+      "has '?'": 0.1386,
+      "ALL-CAPS word": 0.231
+    },
+    "neutral": {
+      "words": 18.9828,
+      "has link": 0.0022,
+      "has @mention": 0.2852,
+      "has #hashtag": 0.1874,
+      "has '!'": 0.1252,
+      "has '?'": 0.1452,
+      "ALL-CAPS word": 0.223
+    },
+    "positive": {
+      "words": 19.1475,
+      "has link": 0.0012,
+      "has @mention": 0.3082,
+      "has #hashtag": 0.2028,
+      "has '!'": 0.331,
+      "has '?'": 0.0883,
+      "ALL-CAPS word": 0.2161
     }
   },
   "top_words": {
@@ -70,6 +113,20 @@
       "excellent"
     ]
   },
+  "test_drift_words": [
+    "bannon",
+    "rightists",
+    "melania",
+    "fidel",
+    "jong",
+    "aleppo",
+    "alt",
+    "supremacists",
+    "draintheswamp",
+    "hombres",
+    "screamqueens",
+    "suppression"
+  ],
   "mlp_device": "mps",
   "mlp_hidden": 16,
   "mlp_epochs": 5,
