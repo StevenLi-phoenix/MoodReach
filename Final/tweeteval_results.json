@@ -115,50 +115,67 @@
   ],
   "lr_top_words": {
     "negative": [
-      "fuck",
-      "sad",
-      "shit",
-      "not",
       "worst",
-      "hate",
-      "don",
-      "fucking",
-      "stupid",
-      "why",
       "sucks",
-      "ass"
+      "stupid",
+      "terrible",
+      "asshole",
+      "disappointing",
+      "fuck",
+      "idiot",
+      "disappointed",
+      "horrible",
+      "ruined",
+      "fucked"
     ],
     "neutral": [
-      "gucci",
-      "shawn",
-      "do you",
-      "at",
-      "kane",
-      "murray",
-      "question",
-      "zayn",
-      "milan",
-      "or",
-      "ps4",
-      "real madrid"
+      "paterno",
+      "load",
+      "clooney",
+      "1977",
+      "dickens",
+      "1965",
+      "nunes",
+      "ditch",
+      "pacquiao",
+      "bama",
+      "arrows",
+      "uc"
     ],
     "positive": [
-      "happy",
-      "love",
-      "great",
-      "good",
-      "best",
-      "excited",
       "amazing",
+      "exciting",
+      "congrats",
       "awesome",
-      "can wait",
-      "fun",
-      "nice",
-      "perfect"
+      "excited",
+      "congratulations",
+      "happy",
+      "brilliant",
+      "proud",
+      "perfect",
+      "impressive",
+      "fantastic"
     ]
   },
+  "lr_examples": {
+    "I hate this movie": {
+      "negative": 0.633,
+      "neutral": 0.325,
+      "positive": 0.041
+    },
+    "The meeting starts at noon": {
+      "negative": 0.033,
+      "neutral": 0.7,
+      "positive": 0.267
+    },
+    "I love this movie": {
+      "negative": 0.033,
+      "neutral": 0.138,
+      "positive": 0.829
+    }
+  },
   "mlp_device": "mps",
-  "lr_C": 1.0,
+  "lr": "CountVectorizer() + LogisticRegression(lbfgs, max_iter=1000)",
   "mlp_hidden": 16,
   "mlp_epochs": 5,
   "scores": {
@@ -169,16 +186,16 @@
       "recall_positive": 0.0
     },
     "Logistic Regression train": {
-      "accuracy": 0.844,
-      "recall_negative": 0.591,
-      "recall_neutral": 0.924,
-      "recall_positive": 0.851
+      "accuracy": 0.893,
+      "recall_negative": 0.827,
+      "recall_neutral": 0.919,
+      "recall_positive": 0.889
     },
     "Logistic Regression test": {
-      "accuracy": 0.592,
-      "recall_negative": 0.328,
-      "recall_neutral": 0.768,
-      "recall_positive": 0.593
+      "accuracy": 0.583,
+      "recall_negative": 0.449,
+      "recall_neutral": 0.677,
+      "recall_positive": 0.57
     },
     "Neural network (16) train": {
       "accuracy": 0.974,

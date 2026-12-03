@@ -130,38 +130,50 @@ C.append(md("""**EDA takeaways**
 2. **Surface features barely separate moods,** except "!" (33% of positive tweets vs 13% for the others) and "?" (less common in positive tweets). Length is ~19–20 words for every mood.
 3. **Marker words are real mood words** (idiot, worst / amazing, congrats); neutral is marked by news and sports topics.
 4. **Topic drift:** test words like bannon, melania, aleppo, fidel are rare in train (2016–17 politics), so the model meets many unseen topics."""))
-C.append(md("## 3. Logistic Regression\n\nEvery tweet becomes a TF-IDF vector (unigrams + bigrams seen in ≥2 train tweets). Multinomial logistic regression learns one weight per word per mood: a linear model, easy to read."))
+C.append(md("## 3. Logistic Regression\n\nFrom the team's `sentiment_logistic_regression_bootcamp.ipynb` (Weeks 6–8): bag of words with `CountVectorizer` on the raw tweet text (vocabulary learned from train only), then multinomial `LogisticRegression` (lbfgs, max_iter 1000). Each mood gets a score = weighted word counts + intercept; softmax turns the three scores into probabilities. No hyperparameter search."))
 C.append(code("""def scores(y, p):
     rec = recall_score(y, p, labels=ORDER, average=None, zero_division=0)
     return {"accuracy": accuracy_score(y, p), **{f"recall_{c}": r for c, r in zip(ORDER, rec)}}
 
 
-tfidf = TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True).fit(train.clean)
-Xtr = tfidf.transform(train.clean).astype(np.float32)  # sparse
-Xte = tfidf.transform(test.clean).astype(np.float32)
-print("TF-IDF features:", Xtr.shape[1])
+bow = CountVectorizer()
+Xtr_bow = bow.fit_transform(train["text"])
+Xte_bow = bow.transform(test["text"])
+print("Vocabulary size:", len(bow.vocabulary_))
 
-lr = LogisticRegression(C=1.0, max_iter=1000).fit(Xtr, train.mood)  # fixed C, no model selection
+lr = LogisticRegression(solver="lbfgs", max_iter=1000).fit(Xtr_bow, train.mood)
+print("Solver iterations:", lr.n_iter_)
 rows = {"Baseline: always 'neutral'": scores(test.mood, np.full(len(test), "neutral")),
-        "Logistic Regression train": scores(train.mood, lr.predict(Xtr)),
-        "Logistic Regression test": scores(test.mood, lr.predict(Xte))}
+        "Logistic Regression train": scores(train.mood, lr.predict(Xtr_bow)),
+        "Logistic Regression test": scores(test.mood, lr.predict(Xte_bow))}
 pd.DataFrame(rows).T.round(3)"""))
-C.append(md("**What the linear model learned:** the words with the largest weight toward each mood."))
-C.append(code("""vocab_t = np.array(tfidf.get_feature_names_out())
+C.append(md("**Learned word coefficients:** a large positive coefficient raises that mood's score, holding other words fixed. These are associations, not proof that a word always carries that mood."))
+C.append(code("""words = np.array(bow.get_feature_names_out())
 fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
 lr_words = {}
 for ax, k in zip(axes, range(3)):
     cls = lr.classes_[k]
     idx = np.argsort(lr.coef_[k])[-12:]
-    lr_words[cls] = vocab_t[idx][::-1].tolist()
-    ax.barh(vocab_t[idx], lr.coef_[k][idx], color=PALETTE[cls]); ax.set_title(f"LR: strongest {cls} words"); ax.set_xlabel("weight")
+    lr_words[cls] = words[idx][::-1].tolist()
+    ax.barh(words[idx], lr.coef_[k][idx], color=PALETTE[cls]); ax.set_title(f"LR: strongest {cls} words"); ax.set_xlabel("coefficient")
 plt.tight_layout(); save("3_1_lr_weights"); plt.show()
 RESULTS["lr_top_words"] = lr_words"""))
-C.append(md("## 4. Neural network\n\nSame TF-IDF input → 1 hidden layer of 16 ReLU units → 3 moods. Adam (lr 1e-3), batch 200, 5 epochs, trained on CUDA or Apple MPS when available. The hidden layer lets it combine words non-linearly, which logistic regression cannot."))
+C.append(md("**Predicted probabilities** for three invented tweets (a demo, not part of the evaluation)."))
+C.append(code("""examples = ["I hate this movie", "The meeting starts at noon", "I love this movie"]
+probs = pd.DataFrame(lr.predict_proba(bow.transform(examples)), columns=lr.classes_, index=examples)[ORDER]
+ax = probs.plot.barh(color=[PALETTE[c] for c in ORDER], figsize=(8, 3.6))
+ax.set_xlim(0, 1); ax.set_xlabel("predicted probability"); ax.set_title("Logistic Regression: example tweets")
+plt.tight_layout(); save("3_2_lr_examples"); plt.show()
+RESULTS["lr_examples"] = probs.round(3).to_dict("index")
+probs.round(3)"""))
+C.append(md("## 4. Neural network\n\nTF-IDF input (cleaned text, unigrams + bigrams in ≥2 train tweets) → 1 hidden layer of 16 ReLU units → 3 moods. Adam (lr 1e-3), batch 200, 5 epochs, trained on CUDA or Apple MPS when available. The hidden layer lets it combine words non-linearly, which logistic regression cannot."))
 C.append(code("""# Neural network on GPU (CUDA / Apple MPS)
 # TF-IDF -> Linear(h) -> ReLU -> Linear(3); Adam lr 1e-3, batch 200, 5 epochs
 DEVICE = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 print("device:", DEVICE)
+tfidf = TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True).fit(train.clean)
+Xtr = tfidf.transform(train.clean).astype(np.float32)  # sparse, densified per batch
+print("TF-IDF features:", Xtr.shape[1])
 lab = {c: i for i, c in enumerate(ORDER)}
 ytr = torch.tensor(train.mood.map(lab).to_numpy()).to(DEVICE)
 
@@ -214,9 +226,9 @@ rows[f"Neural network ({best_h}) train"] = scores(train.mood, mlp.predict(train.
 rows[f"Neural network ({best_h}) test"] = scores(test.mood, mlp.predict(test.clean))"""))
 C.append(md("## 5. Comparison and errors"))
 C.append(code("""table = pd.DataFrame(rows).T.round(3)
-RESULTS.update(lr_C=1.0, mlp_hidden=best_h, mlp_epochs=5, scores=table.to_dict("index"))
+RESULTS.update(lr="CountVectorizer() + LogisticRegression(lbfgs, max_iter=1000)", mlp_hidden=best_h, mlp_epochs=5, scores=table.to_dict("index"))
 fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
-for ax, (name, pred) in zip(axes, [("Logistic Regression", lr.predict(Xte)), ("Neural network", mlp.predict(test.clean))]):
+for ax, (name, pred) in zip(axes, [("Logistic Regression", lr.predict(Xte_bow)), ("Neural network", mlp.predict(test.clean))]):
     ConfusionMatrixDisplay.from_predictions(test.mood, pred, labels=ORDER, normalize="true", values_format=".2f", cmap="Purples", ax=ax, colorbar=False)
     ax.grid(False); ax.set_title(f"{name}: test acc {accuracy_score(test.mood, pred):.2f}")
 plt.tight_layout(); save("5_1_confusion"); plt.show()
@@ -233,13 +245,13 @@ C.append(md("""## 6. Summary
 | Test set (12,284 tweets) | Accuracy | Recall neg / neu / pos |
 |---|---|---|
 | Baseline: always "neutral" | 0.48 | 0.00 / 1.00 / 0.00 |
-| Logistic Regression | **0.59** | 0.33 / 0.77 / 0.59 |
-| Neural network (16 hidden units) | 0.58 | **0.49** / 0.61 / 0.62 |
+| Logistic Regression (bag of words) | **0.58** | 0.45 / **0.68** / 0.57 |
+| Neural network (TF-IDF, 16 hidden units) | 0.57 | **0.49** / 0.61 / **0.62** |
 
-- **Both models beat the baseline by ~10 points;** the network does not beat the linear model on accuracy, but it catches far more negative tweets (49% vs 33%).
-- **Both overfit:** train accuracy 0.84 (LR) and 0.97 (network) vs ~0.58 on test. The network memorizes its training tweets within 5 epochs.
+- **Both models beat the baseline by ~10 points;** the network does not beat the linear model on accuracy; it trades some neutral recall for more negative and positive recall.
+- **Both overfit:** train accuracy 0.89 (LR) and 0.97 (network) vs ~0.58 on test. The network memorizes its training tweets within 5 epochs.
 - **Why test is hard:** the test set is twice as negative as train (32% vs 16%) and is about new topics (Bannon, Melania, Aleppo), so many test words were never seen in training.
-- **What the models read:** logistic regression's strongest words are plain mood words (hate, worst, sucks / happy, love, great); neutral is marked by sports and celebrity topics.
+- **What the models read:** logistic regression's strongest words are plain mood words (worst, sucks, stupid / amazing, congrats, awesome); neutral is marked by names, years and sports topics.
 - **Limits:** English only, 2013–2017 tweets, fixed hyperparameters (no tuning), bag-of-words input ignores word order and sarcasm."""))
 nb = nbf.v4.new_notebook(); nb.cells = C
 nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
